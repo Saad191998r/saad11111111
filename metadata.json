@@ -1,0 +1,6 @@
+{
+  "name": "سوق التاجر",
+  "description": "تطبيق سوق إلكتروني يربط التجار بالمشترين مع نظام اشتراكات واتصال مباشر عبر واتساب.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

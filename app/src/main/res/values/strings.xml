@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">سوق التاجر</string>
+    <string name="login_with_google">تسجيل الدخول بواسطة Google</string>
+    <string name="select_account_type">اختر نوع الحساب</string>
+    <string name="merchant">تاجر</string>
+    <string name="buyer">مشتري</string>
+    <string name="store_name">اسم المتجر</string>
+    <string name="owner_name">اسم صاحب المتجر</string>
+    <string name="phone_number">رقم الهاتف</string>
+    <string name="whatsapp_number">رقم واتساب</string>
+    <string name="address">العنوان</string>
+    <string name="about_store">نبذة عن المتجر</string>
+    <string name="save">حفظ</string>
+    <string name="subscription_days_left">الأيام المتبقية: %d يوم</string>
+    <string name="expiry_date">تاريخ الانتهاء: %s</string>
+    <string name="renew_subscription">تجديد الاشتراك</string>
+    <string name="contact_developer">تواصل مع المطور</string>
+    <string name="add_product">إضافة منتج جديد</string>
+    <string name="product_name">اسم المنتج</string>
+    <string name="price">السعر</string>
+    <string name="description">الوصف</string>
+    <string name="category">التصنيف</string>
+    <string name="publish">نشر المنتج</string>
+    <string name="iqd">د.ع</string>
+    <string name="default_web_client_id">YOUR_CLIENT_ID_HERE</string>
+</resources>

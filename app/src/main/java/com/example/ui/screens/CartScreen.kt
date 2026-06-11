@@ -23,6 +23,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.models.CartItem
 import com.example.data.models.UserApp
+import com.example.data.models.Product
 import com.example.ui.viewmodels.CartViewModel
 
 import androidx.compose.foundation.shape.CircleShape
@@ -37,7 +38,9 @@ fun CartScreen(
 ) {
     val cartItems by cartViewModel.cartItems.collectAsState()
     val context = LocalContext.current
-    val total = cartViewModel.getTotal()
+    val total = cartItems.sumOf { it.product.price * it.quantity }
+    var productToRemove by remember { mutableStateOf<Product?>(null) }
+    var showClearCartDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = BackgroundSleek,
@@ -54,7 +57,7 @@ fun CartScreen(
                 },
                 actions = {
                     if (cartItems.isNotEmpty()) {
-                        IconButton(onClick = { cartViewModel.clearCart() }) {
+                        IconButton(onClick = { showClearCartDialog = true }) {
                             Surface(shape = CircleShape, color = Color(0xFFFEE2E2), modifier = Modifier.size(40.dp)) {
                                 Icon(Icons.Default.DeleteSweep, contentDescription = "Clear", modifier = Modifier.padding(8.dp), tint = Color(0xFFEF4444))
                             }
@@ -87,7 +90,7 @@ fun CartScreen(
                                 color = Slate800
                             )
                             Text(
-                                text = "$total د.ع",
+                                text = "${com.example.ui.utils.PriceFormatter.format(total)} د.ع",
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = Emerald600,
                                 fontWeight = FontWeight.Black
@@ -99,13 +102,21 @@ fun CartScreen(
                                 if (currentUser != null) {
                                     val merchant = cartItems.first().product
                                     val itemsList = cartItems.joinToString("\n") { 
-                                        "- ${it.product.name} (عدد ${it.quantity}) بسعر ${it.product.price} د.ع" 
+                                        "- ${it.product.name} (عدد ${it.quantity}) بسعر ${com.example.ui.utils.PriceFormatter.format(it.product.price)} د.ع" 
                                     }
                                     val buyerInfo = "بيانات المشتري: ${currentUser.displayName}\nالهاتف: ${currentUser.email}"
-                                    val msg = "طلب حجز جديد من تطبيق سوق التاجر:\n\n$itemsList\n\nالإجمالي: $total د.ع\n\n$buyerInfo"
+                                    val msg = "طلب حجز جديد من تطبيق دكان:\n\n$itemsList\n\nالإجمالي: ${com.example.ui.utils.PriceFormatter.format(total)} د.ع\n\n$buyerInfo"
                                     
                                     cartViewModel.checkout(currentUser) {
-                                        val url = "https://api.whatsapp.com/send?phone=${merchant.merchantWhatsapp}&text=${Uri.encode(msg)}"
+                                        val rawPhone = merchant.merchantWhatsapp.filter { it.isDigit() }
+                                        val formattedPhone = if (rawPhone.startsWith("0")) {
+                                            "964" + rawPhone.substring(1)
+                                        } else if (rawPhone.startsWith("7")) {
+                                            "964" + rawPhone
+                                        } else {
+                                            rawPhone
+                                        }
+                                        val url = "https://api.whatsapp.com/send?phone=${formattedPhone}&text=${Uri.encode(msg)}"
                                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
                                         context.startActivity(intent)
                                     }
@@ -167,10 +178,58 @@ fun CartScreen(
                     CartItemRow(
                         item = item,
                         onUpdateQuantity = { cartViewModel.updateQuantity(item.product.id, it) },
-                        onRemove = { cartViewModel.removeFromCart(item.product.id) }
+                        onRemove = { productToRemove = item.product }
                     )
                 }
             }
+        }
+
+        if (productToRemove != null) {
+            AlertDialog(
+                onDismissRequest = { productToRemove = null },
+                title = { Text("تأكيد الحذف", fontWeight = FontWeight.Bold, color = Slate800) },
+                text = { Text("هل أنت متأكد من رغبتك في حذف \"${productToRemove?.name}\" من السلة؟", color = Slate500) },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            productToRemove?.let { cartViewModel.removeFromCart(it.id) }
+                            productToRemove = null
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
+                    ) {
+                        Text("حذف", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { productToRemove = null }) {
+                        Text("إلغاء", color = Slate500, fontWeight = FontWeight.Bold)
+                    }
+                }
+            )
+        }
+
+        if (showClearCartDialog) {
+            AlertDialog(
+                onDismissRequest = { showClearCartDialog = false },
+                title = { Text("تأكيد حذف الكل", fontWeight = FontWeight.Bold, color = Slate800) },
+                text = { Text("هل أنت متأكد من رغبتك في حذف جميع المنتجات من السلة؟", color = Slate500) },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            cartViewModel.clearCart()
+                            showClearCartDialog = false
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
+                    ) {
+                        Text("حذف الكل", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showClearCartDialog = false }) {
+                        Text("إلغاء", color = Slate500, fontWeight = FontWeight.Bold)
+                    }
+                }
+            )
         }
     }
 }
@@ -206,7 +265,7 @@ fun CartItemRow(
                     color = Slate800
                 )
                 Text(
-                    text = "${item.product.price} د.ع",
+                    text = "${com.example.ui.utils.PriceFormatter.format(item.product.price)} د.ع",
                     style = MaterialTheme.typography.titleMedium,
                     color = Emerald600,
                     fontWeight = FontWeight.Bold

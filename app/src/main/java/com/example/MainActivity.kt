@@ -28,6 +28,20 @@ import com.example.ui.viewmodels.MerchantViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            val requestPermissionLauncher = registerForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+            ) { _ -> }
+            if (androidx.core.content.ContextCompat.checkSelfPermission(
+                    this,
+                    android.Manifest.permission.POST_NOTIFICATIONS
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
         enableEdgeToEdge()
         setContent {
             SouqAlTajerTheme {
@@ -39,6 +53,18 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppNavigation() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    
+    LaunchedEffect(Unit) {
+        val connectivityManager = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val network = connectivityManager.activeNetwork
+        val capabilities = connectivityManager.getNetworkCapabilities(network)
+        val isConnected = capabilities != null && (capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) || capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR))                
+        if (!isConnected) {
+            android.widget.Toast.makeText(context, "يجب الاتصال بالانترنت", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     val navController = rememberNavController()
     val authViewModel: AuthViewModel = viewModel()
     val marketViewModel: MarketViewModel = viewModel()
@@ -97,11 +123,24 @@ fun AppNavigation() {
                 MerchantHomeScreen(
                     merchantViewModel = merchantViewModel,
                     currentUser = it,
-                    onAddProduct = { navController.navigate(Screen.AddEditProduct) },
+                    onAddProduct = { product -> navController.navigate(Screen.AddEditProduct(product?.id ?: "")) },
                     onOrders = { navController.navigate(Screen.MerchantOrders) },
-                    onEditProfile = { navController.navigate(Screen.MerchantProfile) },
                     onSignOut = { 
                         authViewModel.signOut()
+                        try {
+                            val gso = com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(
+                                com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN
+                            )
+                                .requestEmail()
+                                .requestProfile()
+                                .requestIdToken(context.getString(com.example.R.string.default_web_client_id))
+                                .build()
+                            val client = com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(context, gso)
+                            client.signOut()
+                            client.revokeAccess()
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
                         navController.navigate(Screen.Login) { popUpTo(0) }
                     }
                 )
@@ -118,21 +157,14 @@ fun AppNavigation() {
             }
         }
 
-        composable<Screen.MerchantProfile> {
-            user?.let {
-                MerchantProfileScreen(
-                    merchantViewModel = merchantViewModel,
-                    currentUser = it,
-                    onBack = { navController.popBackStack() }
-                )
-            }
-        }
-
-        composable<Screen.AddEditProduct> {
+        composable<Screen.AddEditProduct> { backStackEntry ->
+            val route: Screen.AddEditProduct = backStackEntry.toRoute()
+            val product = merchantViewModel.merchantProducts.value.find { it.id == route.productId }
             user?.let {
                 AddEditProductScreen(
                     merchantViewModel = merchantViewModel,
                     currentUser = it,
+                    product = product,
                     onSuccess = { navController.popBackStack() },
                     onBack = { navController.popBackStack() }
                 )
@@ -141,6 +173,7 @@ fun AppNavigation() {
 
         composable<Screen.BuyerHome> {
             user?.let { currentBuyer ->
+                var showProfileDialog by remember { mutableStateOf(false) }
                 BuyerHomeScreen(
                     marketViewModel = marketViewModel,
                     cartViewModel = cartViewModel,
@@ -149,10 +182,36 @@ fun AppNavigation() {
                         navController.navigate(Screen.ProductDetails(product.id)) 
                     },
                     onCartClick = { navController.navigate(Screen.Cart) },
-                    onFollowingClick = { navController.navigate(Screen.Following) },
-                    onProfileClick = { /* Profile logic */ },
+                    onFavoritesClick = { navController.navigate(Screen.Favorites) },
+                    onProfileClick = { showProfileDialog = true },
                     onOrdersClick = { navController.navigate(Screen.BuyerOrders) }
                 )
+
+                if (showProfileDialog) {
+                    BuyerProfileDialog(
+                        currentUser = currentBuyer,
+                        onDismiss = { showProfileDialog = false },
+                        onSignOut = {
+                            showProfileDialog = false
+                            authViewModel.signOut()
+                            try {
+                                val gso = com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(
+                                    com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN
+                                )
+                                    .requestEmail()
+                                    .requestProfile()
+                                    .requestIdToken(context.getString(com.example.R.string.default_web_client_id))
+                                    .build()
+                                val client = com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(context, gso)
+                                client.signOut()
+                                client.revokeAccess()
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                            }
+                            navController.navigate(Screen.Login) { popUpTo(0) }
+                        }
+                    )
+                }
             }
         }
 
@@ -169,17 +228,23 @@ fun AppNavigation() {
             val product = marketViewModel.products.value.find { it.id == route.productId } 
                 ?: Product(name = "منتج عينة", price = 25000.0)
             ProductDetailsScreen(
-                product = product,
+                initialProduct = product,
                 marketViewModel = marketViewModel,
                 cartViewModel = cartViewModel,
+                currentUser = user,
                 onBack = { navController.popBackStack() }
             )
         }
 
-        composable<Screen.Following> {
-            FollowingScreen(
+        composable<Screen.Favorites> {
+            val favorites by marketViewModel.favorites.collectAsState()
+            val allProducts by marketViewModel.products.collectAsState()
+            
+            FavoritesScreen(
+                allProducts = allProducts,
+                favorites = favorites,
                 followedStores = user?.followedStores ?: emptyList(),
-                onProductClick = { navController.navigate(Screen.ProductDetails) },
+                onProductClick = { navController.navigate(Screen.ProductDetails(it.id)) },
                 onBack = { navController.popBackStack() }
             )
         }

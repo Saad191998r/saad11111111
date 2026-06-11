@@ -4,8 +4,13 @@ import android.content.Context
 import com.example.data.firebase.FirebaseService
 import com.example.data.local.*
 import com.example.data.models.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 import com.google.firebase.auth.FirebaseUser
 
@@ -16,9 +21,19 @@ class DataRepository(context: Context) {
     private val orderDao = database.orderDao()
     private val subscriptionDao = database.subscriptionDao()
     private val firebaseService = FirebaseService()
+    
+    private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     suspend fun signInWithGoogle(idToken: String): FirebaseUser? {
         return firebaseService.signInWithGoogle(idToken)
+    }
+
+    fun getCurrentFirebaseUser(): FirebaseUser? {
+        return firebaseService.currentUser
+    }
+
+    fun signOut() {
+        firebaseService.signOut()
     }
 
     // Users
@@ -43,28 +58,66 @@ class DataRepository(context: Context) {
 
     suspend fun updateAccountType(uid: String, type: AccountType) {
         val user = userDao.getUserById(uid)
-        user?.let {
-            userDao.updateUser(it.copy(accountType = type))
+        if (user != null) {
+            userDao.updateUser(user.copy(accountType = type))
+        } else {
+            val remoteUser = firebaseService.getUser(uid)
+            if (remoteUser != null) {
+                userDao.insertUser(remoteUser.copy(accountType = type).toEntity())
+            }
         }
         firebaseService.updateAccountType(uid, type)
     }
 
     suspend fun updateStoreDetails(uid: String, details: StoreDetails) {
         val user = userDao.getUserById(uid)
-        user?.let {
-            userDao.updateUser(it.copy(storeDetails = details))
+        if (user != null) {
+            userDao.updateUser(user.copy(storeDetails = details))
+        } else {
+            val remoteUser = firebaseService.getUser(uid)
+            if (remoteUser != null) {
+                userDao.insertUser(remoteUser.copy(storeDetails = details).toEntity())
+            }
         }
         firebaseService.updateStoreDetails(uid, details)
     }
 
+    fun getUserFlow(uid: String): Flow<UserApp?> {
+        repositoryScope.launch {
+            try {
+                firebaseService.getUserFlow(uid).collectLatest { remoteUser ->
+                    if (remoteUser != null) {
+                        userDao.insertUser(remoteUser.toEntity())
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+        return userDao.getUserFlow(uid).map { it?.toModel() }
+    }
+
     // Products
     fun getProducts(): Flow<List<Product>> {
+        repositoryScope.launch {
+            try {
+                firebaseService.getProducts().collectLatest { remoteProducts ->
+                    remoteProducts.forEach { product ->
+                        productDao.insertProduct(product.toEntity())
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
         return productDao.getAllProducts().map { it.map { p -> p.toModel() } }
     }
 
     suspend fun addProduct(product: Product) {
-        productDao.insertProduct(product.toEntity())
-        firebaseService.addProduct(product)
+        val finalId = if (product.id.isEmpty()) java.util.UUID.randomUUID().toString() else product.id
+        val finalProduct = product.copy(id = finalId)
+        productDao.insertProduct(finalProduct.toEntity())
+        firebaseService.addProduct(finalProduct)
     }
 
     suspend fun deleteProduct(productId: String, merchantId: String) {
@@ -78,15 +131,39 @@ class DataRepository(context: Context) {
 
     // Orders
     suspend fun placeOrder(order: Order) {
-        orderDao.insertOrder(order.toEntity())
-        firebaseService.placeOrder(order)
+        val finalId = if (order.id.isEmpty()) java.util.UUID.randomUUID().toString() else order.id
+        val finalOrder = order.copy(id = finalId)
+        orderDao.insertOrder(finalOrder.toEntity())
+        firebaseService.placeOrder(finalOrder)
     }
 
     fun getMerchantOrders(merchantId: String): Flow<List<Order>> {
+        repositoryScope.launch {
+            try {
+                firebaseService.getMerchantOrders(merchantId).collectLatest { remoteOrders ->
+                    remoteOrders.forEach { order ->
+                        orderDao.insertOrder(order.toEntity())
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
         return orderDao.getMerchantOrders(merchantId).map { it.map { o -> o.toModel() } }
     }
 
     fun getBuyerOrders(buyerId: String): Flow<List<Order>> {
+        repositoryScope.launch {
+            try {
+                firebaseService.getBuyerOrders(buyerId).collectLatest { remoteOrders ->
+                    remoteOrders.forEach { order ->
+                        orderDao.insertOrder(order.toEntity())
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
         return orderDao.getBuyerOrders(buyerId).map { it.map { o -> o.toModel() } }
     }
 
@@ -95,10 +172,25 @@ class DataRepository(context: Context) {
         firebaseService.updateOrderStatus(orderId, status)
     }
 
+    suspend fun updateSubscriptionExpiry(uid: String, expiry: Long) {
+        val user = userDao.getUserById(uid)
+        if (user != null) {
+            userDao.updateUser(user.copy(subscriptionExpiry = expiry, isSubscribed = true))
+        } else {
+            val remoteUser = firebaseService.getUser(uid)
+            if (remoteUser != null) {
+                userDao.insertUser(remoteUser.copy(subscriptionExpiry = expiry, isSubscribed = true).toEntity())
+            }
+        }
+        firebaseService.updateSubscriptionExpiry(uid, expiry)
+    }
+
     // Subscriptions
     suspend fun requestSubscription(request: SubscriptionRequest) {
-        subscriptionDao.insertRequest(request.toEntity())
-        firebaseService.requestSubscription(request)
+        val finalId = if (request.id.isEmpty()) java.util.UUID.randomUUID().toString() else request.id
+        val finalRequest = request.copy(id = finalId)
+        subscriptionDao.insertRequest(finalRequest.toEntity())
+        firebaseService.requestSubscription(finalRequest)
     }
 
     suspend fun followStore(buyerId: String, merchantId: String) {

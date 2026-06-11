@@ -35,14 +35,15 @@ import androidx.compose.foundation.clickable
 fun AddEditProductScreen(
     merchantViewModel: MerchantViewModel,
     currentUser: UserApp,
+    product: Product? = null,
     onSuccess: () -> Unit,
     onBack: () -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var price by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("إلكترونيات") }
-    var imageUrl by remember { mutableStateOf("") }
+    var name by remember(product) { mutableStateOf(product?.name ?: "") }
+    var price by remember(product) { mutableStateOf(product?.price?.toString() ?: "") }
+    var description by remember(product) { mutableStateOf(product?.description ?: "") }
+    var category by remember(product) { mutableStateOf(product?.category ?: "إلكترونيات") }
+    var imageUrl by remember(product) { mutableStateOf(product?.imageUrl ?: "") }
     
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -57,7 +58,7 @@ fun AddEditProductScreen(
         containerColor = BackgroundSleek,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(id = R.string.add_product), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+                title = { Text(if (product == null) stringResource(id = R.string.add_product) else "تعديل المنتج", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -190,18 +191,25 @@ fun AddEditProductScreen(
             Button(
                 onClick = {
                     if (name.isNotEmpty() && price.isNotEmpty()) {
-                        val product = Product(
+                        val parsedPrice = com.example.ui.utils.PriceFormatter.parse(price)
+                        val productToSave = product?.copy(
+                            name = name,
+                            price = parsedPrice,
+                            description = description,
+                            imageUrl = imageUrl.ifEmpty { product.imageUrl },
+                            category = category
+                        ) ?: Product(
                             merchantId = currentUser.uid,
                             merchantName = currentUser.storeDetails?.storeName ?: currentUser.displayName,
                             merchantWhatsapp = currentUser.storeDetails?.whatsapp ?: "",
                             merchantLogo = currentUser.storeDetails?.logoUrl ?: currentUser.photoUrl,
                             name = name,
-                            price = price.toDoubleOrNull() ?: 0.0,
+                            price = parsedPrice,
                             description = description,
                             imageUrl = imageUrl.ifEmpty { "https://picsum.photos/400/300" },
                             category = category
                         )
-                        merchantViewModel.addProduct(product)
+                        merchantViewModel.addProduct(productToSave)
                         onSuccess()
                     }
                 },
@@ -209,7 +217,7 @@ fun AddEditProductScreen(
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Emerald600)
             ) {
-                Text(stringResource(id = R.string.publish), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text(if (product == null) stringResource(id = R.string.publish) else "تحديث المنتج", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             }
         }
     }

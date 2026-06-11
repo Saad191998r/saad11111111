@@ -134,7 +134,7 @@ fun BuyerOrderItemCard(order: Order) {
             
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(text = "الإجمالي", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Slate800)
-                Text(text = "${order.totalPrice} د.ع", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Emerald600)
+                Text(text = "${com.example.ui.utils.PriceFormatter.format(order.totalPrice)} د.ع", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Emerald600)
             }
         }
     }

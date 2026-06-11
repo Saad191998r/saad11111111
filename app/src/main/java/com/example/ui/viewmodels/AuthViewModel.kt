@@ -6,9 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.DataRepository
 import com.example.data.models.AccountType
 import com.example.data.models.UserApp
+import com.example.ui.utils.SubscriptionUtils
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
@@ -16,6 +20,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     
     private val _user = MutableStateFlow<UserApp?>(null)
     val user: StateFlow<UserApp?> = _user
+
+    val isSubscriptionActive: StateFlow<Boolean> = _user.map { user ->
+        user != null && user.isSubscribed && (user.subscriptionExpiry == null || SubscriptionUtils.isSubscriptionActive(user.subscriptionExpiry))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading
@@ -27,12 +35,25 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     private fun checkSession() {
         viewModelScope.launch {
             _isLoading.value = true
-            // In a real app, we'd check Firebase Auth here.
-            // For now, since Firebase might be failing, we'll try to find a "mock" or "cached" user
-            // but the most reliable way to stay functional is to have a mock sign in button
-            // unless we have persistent local auth state.
-            
-            // Let's just default to null for now, relying on explicit sign in or mock sign in.
+            val firebaseUser = dataRepository.getCurrentFirebaseUser()
+            if (firebaseUser != null) {
+                val userApp = dataRepository.getUser(firebaseUser.uid)
+                if (userApp != null) {
+                    _user.value = userApp
+                }
+                // Observe changes
+                viewModelScope.launch {
+                    dataRepository.getUserFlow(firebaseUser.uid).collect { updatedUser ->
+                        if (updatedUser != null) {
+                            _user.value = updatedUser
+                        } else {
+                            signOut()
+                        }
+                    }
+                }
+            } else {
+                _user.value = null
+            }
             _isLoading.value = false
         }
     }
@@ -52,13 +73,27 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 dataRepository.saveUser(newUser)
                 _user.value = newUser
             } else {
-                // If user exists but has no type, and one was selected at login, update it
-                if (userApp.accountType == AccountType.NONE && selectedType != AccountType.NONE) {
+                if (selectedType != AccountType.NONE && userApp.accountType != selectedType) {
                     val updatedUser = userApp.copy(accountType = selectedType)
                     dataRepository.updateAccountType(updatedUser.uid, selectedType)
                     _user.value = updatedUser
                 } else {
                     _user.value = userApp
+                }
+            }
+            // Observe changes while preventing stale cached document snapshot from reverting intended type
+            viewModelScope.launch {
+                dataRepository.getUserFlow(firebaseUser.uid).collect { updatedUser ->
+                    if (updatedUser != null) {
+                        val current = _user.value
+                        if (current != null && current.uid == updatedUser.uid && current.accountType != updatedUser.accountType) {
+                            // Ignore stale cached/listener value that doesn't match the selected login/session type
+                        } else {
+                            _user.value = updatedUser
+                        }
+                    } else {
+                        signOut()
+                    }
                 }
             }
             _isLoading.value = false
@@ -74,8 +109,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun signOut() {
-        // Implementation for sign out
-        _user.value = null
+        viewModelScope.launch {
+            dataRepository.signOut()
+            _user.value = null
+        }
     }
 
     fun signInWithGoogle(idToken: String, selectedType: AccountType = AccountType.NONE) {
@@ -96,9 +133,18 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 uid = "mock_uid_123",
                 email = "mock@example.com",
                 displayName = "المستخدم التجريبي",
-                accountType = AccountType.NONE
+                accountType = type
             )
+            dataRepository.saveUser(mockUser)
             _user.value = mockUser
+            // Observe changes
+            viewModelScope.launch {
+                dataRepository.getUserFlow(mockUser.uid).collect { updatedUser ->
+                    if (updatedUser != null) {
+                        _user.value = updatedUser
+                    }
+                }
+            }
         }
     }
 }

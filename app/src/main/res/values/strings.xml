@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">سوق التاجر</string>
+    <string name="app_name">دكان</string>
     <string name="login_with_google">تسجيل الدخول بواسطة Google</string>
     <string name="select_account_type">اختر نوع الحساب</string>
     <string name="merchant">تاجر</string>
@@ -22,5 +22,5 @@
     <string name="category">التصنيف</string>
     <string name="publish">نشر المنتج</string>
     <string name="iqd">د.ع</string>
-    <string name="default_web_client_id">YOUR_CLIENT_ID_HERE</string>
+    <string name="default_web_client_id">344134661013-l25vdo541n2re01vff4o1o0hk6ao07jh.apps.googleusercontent.com</string>
 </resources>

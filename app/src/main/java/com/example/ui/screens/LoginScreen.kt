@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -145,35 +147,40 @@ fun LoginScreen(
             if (isLoading) {
                 CircularProgressIndicator(color = Emerald600)
             } else {
-                Button(
-                    onClick = {
-                        if (selectedType != null) {
-                            launcher.launch(googleSignInClient.signInIntent)
-                        }
-                    },
-                    enabled = selectedType != null,
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Emerald600,
-                        disabledContainerColor = Slate200
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Login,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = if (selectedType != null) Color.White else Slate400
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = stringResource(id = R.string.login_with_google),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selectedType != null) Color.White else Slate400
-                        )
+                    Button(
+                        onClick = {
+                            if (selectedType != null) {
+                                launcher.launch(googleSignInClient.signInIntent)
+                            }
+                        },
+                        enabled = selectedType != null,
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Emerald600,
+                            disabledContainerColor = Slate200
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.Login,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = if (selectedType != null) Color.White else Slate400
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = stringResource(id = R.string.login_with_google),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedType != null) Color.White else Slate400
+                            )
+                        }
                     }
                 }
             }

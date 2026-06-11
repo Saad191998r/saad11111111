@@ -16,15 +16,15 @@ class CartViewModel(application: Application) : AndroidViewModel(application) {
     private val _cartItems = MutableStateFlow<List<CartItem>>(emptyList())
     val cartItems: StateFlow<List<CartItem>> = _cartItems.asStateFlow()
 
-    fun addToCart(product: Product) {
+    fun addToCart(product: Product, quantityToAdd: Int = 1) {
         _cartItems.update { current ->
             val existing = current.find { it.product.id == product.id }
             if (existing != null) {
                 current.map { 
-                    if (it.product.id == product.id) it.copy(quantity = it.quantity + 1) else it 
+                    if (it.product.id == product.id) it.copy(quantity = it.quantity + quantityToAdd) else it 
                 }
             } else {
-                current + CartItem(product)
+                current + CartItem(product, quantityToAdd)
             }
         }
     }

@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "344134661013",
+    "project_id": "saad1111",
+    "storage_bucket": "saad1111.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:344134661013:android:0d517f5f87383ff47cfc9c",
+        "android_client_info": {
+          "package_name": "Saad.A1998"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "344134661013-e49q1a2gjo19lfgb1rsm99h636jhuv26.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "Saad.A1998",
+            "certificate_hash": "4680b342796c92f00389154fc940711081678681"
+          }
+        },
+        {
+          "client_id": "344134661013-l25vdo541n2re01vff4o1o0hk6ao07jh.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCLEKWliufgV6qgGeck8Kqw82gHNk0dT4s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "344134661013-l25vdo541n2re01vff4o1o0hk6ao07jh.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

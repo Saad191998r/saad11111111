@@ -57,7 +57,11 @@ class MerchantViewModel(application: Application) : AndroidViewModel(application
 
     fun updateStoreDetails(uid: String, details: StoreDetails) {
         viewModelScope.launch {
-            dataRepository.updateStoreDetails(uid, details)
+            try {
+                dataRepository.updateStoreDetails(uid, details)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 

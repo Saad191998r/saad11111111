@@ -8,14 +8,13 @@ import kotlinx.serialization.Serializable
     @Serializable data object AccountTypeSelection : Screen()
     
     @Serializable data object MerchantHome : Screen()
-    @Serializable data object MerchantProfile : Screen()
     @Serializable data object MerchantOrders : Screen()
-    @Serializable data object AddEditProduct : Screen()
+    @Serializable data class AddEditProduct(val productId: String = "") : Screen()
     
     @Serializable data object BuyerHome : Screen()
     @Serializable data object BuyerOrders : Screen()
     @Serializable data class ProductDetails(val productId: String = "") : Screen()
-    @Serializable data object Following : Screen()
+    @Serializable data object Favorites : Screen()
     @Serializable data object Cart : Screen()
     
     @Serializable data object AdminPanel : Screen()
@@ -25,6 +24,6 @@ import kotlinx.serialization.Serializable
 // but we'll try to use the objects with Serialization
 val ScreenList = listOf(
     Screen.Splash, Screen.Login, Screen.AccountTypeSelection,
-    Screen.MerchantHome, Screen.MerchantProfile, Screen.AddEditProduct,
-    Screen.BuyerHome, Screen.Following, Screen.Cart, Screen.AdminPanel
+    Screen.MerchantHome, Screen.AddEditProduct(""),
+    Screen.BuyerHome, Screen.Favorites, Screen.Cart, Screen.AdminPanel
 )

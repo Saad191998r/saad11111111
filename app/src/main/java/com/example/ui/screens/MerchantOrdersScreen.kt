@@ -156,7 +156,7 @@ fun OrderItemCard(
             order.items.forEach { item ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(text = "${item.product.name} x${item.quantity}", style = MaterialTheme.typography.bodySmall, color = Slate600)
-                    Text(text = "${item.product.price * item.quantity} د.ع", style = MaterialTheme.typography.bodySmall, color = Slate600)
+                    Text(text = "${com.example.ui.utils.PriceFormatter.format(item.product.price * item.quantity)} د.ع", style = MaterialTheme.typography.bodySmall, color = Slate600)
                 }
             }
             
@@ -164,7 +164,7 @@ fun OrderItemCard(
             
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(text = "الإجمالي", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Slate800)
-                Text(text = "${order.totalPrice} د.ع", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Emerald600)
+                Text(text = "${com.example.ui.utils.PriceFormatter.format(order.totalPrice)} د.ع", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Emerald600)
             }
             
             Spacer(modifier = Modifier.height(16.dp))

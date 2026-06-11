@@ -8,6 +8,7 @@ import android.content.Context
 import com.example.data.models.Order
 import com.example.data.models.OrderStatus
 import com.example.data.models.Product
+import com.example.data.models.UserApp
 import com.example.ui.utils.LocalNotificationHelper
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -51,25 +52,43 @@ class MarketViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private val prefs = application.getSharedPreferences("souq_favorites_prefs", android.content.Context.MODE_PRIVATE)
+    private val _favorites = MutableStateFlow<Set<String>>(emptySet())
+    val favorites: StateFlow<Set<String>> = _favorites.asStateFlow()
+
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery
 
     private val _selectedCategory = MutableStateFlow("All")
     val selectedCategory: StateFlow<String> = _selectedCategory
 
-    val filteredProducts = combine(_products, _searchQuery, _selectedCategory) { products, query, category ->
+    val filteredProducts = combine(_products, _searchQuery, _selectedCategory, _favorites) { products, query, category, favs ->
         products.filter { product ->
-            (category == "All" || product.category == category) &&
+            (category == "All" || (category == "المفضلة" && favs.contains(product.id)) || product.category == category) &&
             (query.isEmpty() || product.name.contains(query, ignoreCase = true) || product.description.contains(query, ignoreCase = true))
         }
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     init {
+        val savedFavorites = prefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
+        _favorites.value = savedFavorites
+
         viewModelScope.launch {
             dataRepository.getProducts().collect {
                 _products.value = it
             }
         }
+    }
+
+    fun toggleFavorite(productId: String) {
+        val current = _favorites.value.toMutableSet()
+        if (current.contains(productId)) {
+            current.remove(productId)
+        } else {
+            current.add(productId)
+        }
+        _favorites.value = current
+        prefs.edit().putStringSet("favorite_ids", current).apply()
     }
 
     fun onSearchQueryChange(query: String) {
@@ -80,7 +99,17 @@ class MarketViewModel(application: Application) : AndroidViewModel(application) 
         _selectedCategory.value = category
     }
 
-    suspend fun followStore(buyerId: String, merchantId: String) {
-        dataRepository.followStore(buyerId, merchantId)
+    fun toggleFollowStore(buyerId: String, merchantId: String, isCurrentlyFollowing: Boolean) {
+        viewModelScope.launch {
+            if (isCurrentlyFollowing) {
+                dataRepository.unfollowStore(buyerId, merchantId)
+            } else {
+                dataRepository.followStore(buyerId, merchantId)
+            }
+        }
+    }
+
+    suspend fun getMerchantDetails(merchantId: String): UserApp? {
+        return dataRepository.getUser(merchantId)
     }
 }
